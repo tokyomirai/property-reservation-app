@@ -30,6 +30,9 @@ export interface KbRow {
   kbNotes: string;
   // 社内在庫時の保管場所（"4F"/自由入力。空＝未設定）
   storageLocation: string;
+  // 保管場所を最後に更新した人・日時（社内在庫の「最終更新」列に表示。null=記録なし）
+  storageUpdatedByName: string;
+  storageUpdatedAt: string | null;
   properties: AssignedProperty[];
   warning?: string;
 }
@@ -145,7 +148,12 @@ export async function GET() {
       state = '社内在庫';
       properties = [];
     }
-    rows.push({ number: num, state, inMaster: true, isActive: true, kbNotes: m.notes, storageLocation: m.storageLocation, properties, warning });
+    rows.push({
+      number: num, state, inMaster: true, isActive: true, kbNotes: m.notes, storageLocation: m.storageLocation,
+      storageUpdatedByName: m.storageUpdatedByName,
+      storageUpdatedAt: m.storageUpdatedAt ? m.storageUpdatedAt.toISOString() : null,
+      properties, warning,
+    });
     rendered.add(num);
   }
 
@@ -158,7 +166,10 @@ export async function GET() {
     const m = masterByNumber.get(num); // 廃止マスタに存在する可能性
     rows.push({
       number: num, state: '未登録番号', inMaster: Boolean(m), isActive: false,
-      kbNotes: m?.notes ?? '', storageLocation: m?.storageLocation ?? '', properties: props,
+      kbNotes: m?.notes ?? '', storageLocation: m?.storageLocation ?? '',
+      storageUpdatedByName: m?.storageUpdatedByName ?? '',
+      storageUpdatedAt: m?.storageUpdatedAt ? m.storageUpdatedAt.toISOString() : null,
+      properties: props,
       warning: m
         ? '廃止済みのキーボックス番号が物件に登録されています'
         : 'マスタに未登録のキーボックス番号が物件に登録されています',
@@ -172,7 +183,10 @@ export async function GET() {
     const m = masterByNumber.get(num);
     rows.push({
       number: num, state: '回収待ち', inMaster: Boolean(m), isActive: Boolean(m?.isActive),
-      kbNotes: m?.notes ?? '', storageLocation: m?.storageLocation ?? '', properties: pending,
+      kbNotes: m?.notes ?? '', storageLocation: m?.storageLocation ?? '',
+      storageUpdatedByName: m?.storageUpdatedByName ?? '',
+      storageUpdatedAt: m?.storageUpdatedAt ? m.storageUpdatedAt.toISOString() : null,
+      properties: pending,
       warning: '売却済み物件から未回収です。回収完了まで社内在庫に戻しません',
     });
   }
@@ -181,10 +195,10 @@ export async function GET() {
   //    番号が共通のため、それぞれ1行に該当物件をまとめる（集計件数＝物件数と一致）。
   // 番号なし(00)は「管理番号」ではなく未設定を意味するため、物件ごとに1行ずつ表示する（まとめない）。
   for (const prop of none00Props) {
-    rows.push({ number: '00', state: '番号なし', inMaster: false, isActive: false, kbNotes: '', storageLocation: '', properties: [prop] });
+    rows.push({ number: '00', state: '番号なし', inMaster: false, isActive: false, kbNotes: '', storageLocation: '', storageUpdatedByName: '', storageUpdatedAt: null, properties: [prop] });
   }
   if (kinProps.length > 0) {
-    rows.push({ number: '金', state: '他社所有', inMaster: false, isActive: false, kbNotes: '', storageLocation: '', properties: kinProps });
+    rows.push({ number: '金', state: '他社所有', inMaster: false, isActive: false, kbNotes: '', storageLocation: '', storageUpdatedByName: '', storageUpdatedAt: null, properties: kinProps });
   }
 
   // 並び順: 番号を数値優先で昇順（先頭ゼロは表示上は保持）

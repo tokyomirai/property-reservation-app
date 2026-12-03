@@ -77,8 +77,11 @@ export async function POST(
     });
     if (done && it.itemType === 'キーボックス') {
       if (it.ownership === '自社') {
-        // 自社KBは指定の保管場所で社内在庫へ戻す
-        await prisma.keyBox.updateMany({ where: { number: it.keyBoxNumber }, data: { storageLocation: keyboxLocation } });
+        // 自社KBは指定の保管場所で社内在庫へ戻す（最終更新者・日時も記録）
+        await prisma.keyBox.updateMany({
+          where: { number: it.keyBoxNumber },
+          data: { storageLocation: keyboxLocation, storageUpdatedByName: session.name, storageUpdatedAt: new Date() },
+        });
       }
       // 履歴（自社=回収／他社=返却）
       await recordKeyBoxHistory({
@@ -87,6 +90,7 @@ export async function POST(
         propertyId: property.id,
         propertyName: property.name,
         setupLocation: it.ownership === '自社' ? keyboxLocation : '',
+        afterLocation: it.ownership === '自社' ? keyboxLocation : '',
         unlockCode: it.unlockCode,
         operator: session.name,
       });

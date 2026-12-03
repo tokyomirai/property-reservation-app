@@ -16,6 +16,10 @@ model KeyBox {
   isActive  Boolean  @default(true)
   // 社内在庫時の保管場所（"4F" または自由入力）。空文字＝未設定（既存データは勝手に4Fにしない）。
   storageLocation String @default("")
+  // 保管場所を最後に更新した人・日時（場所変更／物件からの回収で記録）。
+  // 既存データは null＝「記録なし」（過去の更新者は不明のまま保持する）。
+  storageUpdatedByName String  @default("")
+  storageUpdatedAt     DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -60,12 +64,15 @@ model KeyBoxRecovery {
 model KeyBoxHistory {
   id            String   @id @default(cuid())
   keyBoxNumber  String
-  // 設置 / 変更 / 解除 / 回収
+  // 設置 / 変更 / 解除 / 回収 / 返却 / 保管場所変更
   action        String
   propertyId    String   @default("")
   propertyName  String   @default("")
   setupLocation String   @default("")
   unlockCode    String   @default("")
+  // 社内保管場所の変更前・変更後（action="保管場所変更" と回収で使用。他アクションは空）
+  beforeLocation String  @default("")
+  afterLocation  String  @default("")
   // 操作した担当者（ログインユーザー名）
   operator      String   @default("")
   createdAt     DateTime @default(now())

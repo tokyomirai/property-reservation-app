@@ -37,9 +37,13 @@ export async function PATCH(
     const updated = await prisma.keyBoxRecovery.update({ where: { id }, data });
 
     if (action === 'complete' && updated.itemType === 'キーボックス') {
-      // 自社のみ社内在庫マスタの保管場所を更新（他社は在庫に戻さない）
+      // 自社のみ社内在庫マスタの保管場所を更新（他社は在庫に戻さない）。
+      // 物件から回収して社内在庫へ戻した時も、最終更新者・日時を記録する。
       if (!isOther && storageLocation) {
-        await prisma.keyBox.updateMany({ where: { number: updated.keyBoxNumber }, data: { storageLocation } });
+        await prisma.keyBox.updateMany({
+          where: { number: updated.keyBoxNumber },
+          data: { storageLocation, storageUpdatedByName: session.name, storageUpdatedAt: new Date() },
+        });
       }
       await recordKeyBoxHistory({
         keyBoxNumber: updated.keyBoxNumber,
@@ -47,6 +51,7 @@ export async function PATCH(
         propertyId: updated.propertyId,
         propertyName: updated.propertyName,
         setupLocation: isOther ? '' : (storageLocation || ''),
+        afterLocation: isOther ? '' : (storageLocation || ''),
         unlockCode: updated.unlockCode,
         operator: session.name,
       });

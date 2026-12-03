@@ -10,11 +10,14 @@ export function normalizeKb(value: string | null | undefined): string {
 
 export interface KeyBoxHistoryInput {
   keyBoxNumber: string;
-  action: '設置' | '変更' | '解除' | '回収' | '返却';
+  action: '設置' | '変更' | '解除' | '回収' | '返却' | '保管場所変更';
   propertyId?: string;
   propertyName?: string;
   setupLocation?: string;
   unlockCode?: string;
+  // 社内保管場所の変更前・変更後（保管場所変更・回収で使用）
+  beforeLocation?: string;
+  afterLocation?: string;
   operator?: string;
 }
 
@@ -34,6 +37,8 @@ export async function recordKeyBoxHistory(input: KeyBoxHistoryInput): Promise<vo
         propertyName: input.propertyName ?? '',
         setupLocation: input.setupLocation ?? '',
         unlockCode: input.unlockCode ?? '',
+        beforeLocation: input.beforeLocation ?? '',
+        afterLocation: input.afterLocation ?? '',
         operator: input.operator ?? '',
       },
     });

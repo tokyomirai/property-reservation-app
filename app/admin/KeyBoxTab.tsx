@@ -26,6 +26,8 @@ interface KbRow {
   isActive: boolean;
   kbNotes: string;
   storageLocation: string;
+  storageUpdatedByName: string;
+  storageUpdatedAt: string | null;
   properties: AssignedProperty[];
   warning?: string;
 }
@@ -43,6 +45,7 @@ interface Recovery {
 interface KbHistory {
   id: string; keyBoxNumber: string; action: string; propertyName: string;
   setupLocation: string; unlockCode: string; operator: string; createdAt: string;
+  beforeLocation?: string; afterLocation?: string;
 }
 interface Excluded {
   none00: { name: string; address: string }[];
@@ -550,13 +553,24 @@ export default function KeyBoxTab() {
                       })}
                     </td>
                     <td className="px-4 py-4 text-xs text-slate-500 whitespace-nowrap">
-                      {r.properties.map((p, i) => (
-                        <div key={i} className="min-h-[1.25rem]">
-                          {p.lastUpdatedBy || '—'}<br />
-                          <span className="text-slate-400">{fmtDate(p.updatedAt)}</span>
-                        </div>
-                      ))}
-                      {r.properties.length === 0 && '—'}
+                      {r.state === '社内在庫' ? (
+                        // 社内在庫：保管場所の最終更新者・日時（未記録は「記録なし」）
+                        r.storageUpdatedAt ? (
+                          <div className="min-h-[1.25rem]">
+                            {r.storageUpdatedByName || '—'}<br />
+                            <span className="text-slate-400">{fmtDate(r.storageUpdatedAt)}</span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">記録なし</span>
+                        )
+                      ) : r.properties.length > 0 ? (
+                        r.properties.map((p, i) => (
+                          <div key={i} className="min-h-[1.25rem]">
+                            {p.lastUpdatedBy || '—'}<br />
+                            <span className="text-slate-400">{fmtDate(p.updatedAt)}</span>
+                          </div>
+                        ))
+                      ) : '—'}
                     </td>
                     <td className="px-4 py-4 text-xs text-slate-500 min-w-[160px] max-w-[220px]">
                       {/* 使用中は物件備考、社内在庫はマスタ備考（売り看板は専用列で表示・ここには出さない） */}
@@ -629,11 +643,17 @@ export default function KeyBoxTab() {
                     <li key={h.id} className="border-l-2 border-indigo-200 pl-3 py-0.5">
                       <div className="text-[11px] text-slate-500 font-mono">{new Date(h.createdAt).toLocaleString('ja-JP')}</div>
                       <div className="text-sm">
-                        <span className={`font-bold ${h.action === '回収' ? 'text-emerald-700' : h.action === '解除' ? 'text-slate-500' : 'text-indigo-700'}`}>{h.action}</span>
-                        <span className="text-slate-700">　{h.propertyName || '—'}</span>
+                        <span className={`font-bold ${h.action === '回収' ? 'text-emerald-700' : h.action === '保管場所変更' ? 'text-sky-700' : h.action === '解除' ? 'text-slate-500' : 'text-indigo-700'}`}>{h.action}</span>
+                        {h.action === '保管場所変更' ? (
+                          <span className="text-slate-700">　{h.beforeLocation || '未設定'} → {h.afterLocation || '未設定'}</span>
+                        ) : (
+                          <span className="text-slate-700">　{h.propertyName || '—'}</span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        {h.setupLocation && <>場所：{h.setupLocation}　</>}解除：{h.unlockCode || '—'}　担当：{h.operator || '—'}
+                        {h.action !== '保管場所変更' && h.setupLocation && <>場所：{h.setupLocation}　</>}
+                        {h.action !== '保管場所変更' && <>解除：{h.unlockCode || '—'}　</>}
+                        担当：{h.operator || '—'}
                       </div>
                     </li>
                   ))}

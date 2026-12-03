@@ -51,6 +51,11 @@ const noIndexHeader = [
 ];
 
 const nextConfig: NextConfig = {
+  // 親フォルダに別プロジェクトの package-lock.json があるため、Turbopack の
+  // ワークスペースrootをこのプロジェクトに固定する（誤検出による 404 を防ぐ）。
+  turbopack: {
+    root: __dirname,
+  },
   async headers() {
     return [
       {

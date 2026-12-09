@@ -1,6 +1,6 @@
 import { prisma } from '../../../../utils/db';
 import { getSession, unauthorized } from '../../../../utils/session';
-import { sendApprovalEmail } from '../../../../utils/mail';
+import { sendApprovalEmail, sendRescheduleEmail, sendRejectionEmail } from '../../../../utils/mail';
 import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent } from '../../../../utils/lineworks';
 import { findConflicts, conflictMessage, validateSlot, formatTimeRange } from '../../../../utils/schedule';
 import { recordOperationLog, processedByFields, reservationActionLabel } from '../../../../utils/operationLog';
@@ -193,6 +193,15 @@ export async function PATCH(
       afterValue: `${date} ${formatTimeRange(startTime, endTime)}`,
     });
 
+    // 申込者へ変更後の日時を通知する（送信失敗は日時変更自体を止めない）。
+    // 日時変更は弊社側の操作なので、通知しないと相手は変更前の時間に現地へ行ってしまう。
+    await sendRescheduleEmail(updated, updated.property, {
+      preferredDate: existing.preferredDate,
+      startTime: existing.startTime,
+      endTime: existing.endTime,
+      preferredTime: existing.preferredTime,
+    });
+
     // LINE WORKSカレンダーを同期（未設定のローカルでは自動スキップ）。既存イベントは更新、無ければ新規作成。
     const evtInput = {
       category: '内見',
@@ -291,6 +300,15 @@ export async function PATCH(
             data: { calendarEventId: eventId || 'registered' },
           });
         }
+      }
+    }
+
+    if (body.status === '却下') {
+      // 申込者へ却下を通知する。予約照会ページにも却下の案内はあるが、
+      // 相手がページを開かないと伝わらないため、メールでも必ず知らせる。
+      // 【重複送信の防止】既に「却下」のものを再度却下してもメールは再送しない。
+      if (existing.status !== '却下') {
+        await sendRejectionEmail(reservation);
       }
     }
 

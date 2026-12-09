@@ -31,7 +31,8 @@ export async function GET(
         return Response.json({ error: 'Property not found or not available' }, { status: 404 });
       }
       // 公開表示時はセキュリティ情報および管理情報を除外
-      const { unlockCode, keyBoxNumber, setupLocation, hasKeyBox, hasSlippers, hasSignboard, internalMemo, salesRepEmail, lastUpdatedBy, ...safeProperty } = property;
+      // fullAddress（枝番込み住所）は内見承認後に予約照会ページでのみ開示するため、ここでは外す。
+      const { unlockCode, keyBoxNumber, setupLocation, hasKeyBox, hasSlippers, hasSignboard, internalMemo, salesRepEmail, lastUpdatedBy, fullAddress, ...safeProperty } = property;
       return Response.json(safeProperty);
     }
   } catch (err) {
@@ -72,6 +73,7 @@ export async function PUT(
       data: {
         name: body.name,
         address: body.address,
+        fullAddress: body.fullAddress ?? '',
         salesStatus: body.salesStatus,
         isAcquisitionPending: Boolean(body.isAcquisitionPending),
         viewingStatus: body.viewingStatus,

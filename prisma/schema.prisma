@@ -84,6 +84,10 @@ model Property {
   id               String            @id @default(cuid())
   name             String
   address          String            @default("")
+  // 枝番込みの正確な住所（住居表示）。売主への配慮で公開側は枝番を伏せるため、
+  // address とは別に保持し、内見が承認された仲介会社にのみ開示する。
+  // 空文字なら address をそのまま案内する（従来どおりの挙動）。
+  fullAddress      String            @default("")
   salesStatus      String            @default("販売中")
   // 仕入決済前（契約済だが決済前で公開・販売停止）。販売状況から分離した専用フラグ。
   isAcquisitionPending Boolean        @default(false)

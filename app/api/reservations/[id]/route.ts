@@ -14,9 +14,17 @@ export type KeyDisclosure = '開示中' | '未承認' | '期間前' | '期間終
  * 承認済み かつ 内見日の「前日00:00(JST)〜翌日00:00(JST)」の期間内のみ開示する。
  * 予約詳細URLが第三者に転送されても、期間外は鍵情報が表示されないようにするための制御。
  */
+/**
+ * 内見が確定している予約か（承認済・日時変更）。
+ * 枝番込み住所の開示判定に使う。
+ */
+function isApproved(status: string): boolean {
+  return status === '承認済' || status === '日時変更';
+}
+
 function getKeyDisclosure(status: string, preferredDate: string): KeyDisclosure {
   // 承認済・日時変更（時間だけ変更した確定予約）のみ鍵情報を開示対象とする。
-  if (status !== '承認済' && status !== '日時変更') return '未承認';
+  if (!isApproved(status)) return '未承認';
 
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((preferredDate ?? '').trim());
   if (!m) return '日付不明';
@@ -56,6 +64,8 @@ export async function GET(
           id: true,
           name: true,
           address: true,
+          // 枝番込みの住所。承認後のみ付与（後述のロジックで制御）
+          fullAddress: true,
           hasKeyBox: true,
           salesRepEmail: true,
           // 鍵情報は承認後のみ付与（後述のロジックで制御）
@@ -75,11 +85,17 @@ export async function GET(
   const keyDisclosure = getKeyDisclosure(reservation.status, reservation.preferredDate);
   const canSeeKey = session ? true : keyDisclosure === '開示中';
 
+  // 枝番込み住所は「承認された時点」から開示する（管理者は常に閲覧可）。
+  // 鍵の解除番号と違い機密ではなく、仲介会社がお客様への案内・道順の準備に使うため、
+  // 鍵情報の「前日〜当日」より早く見せる必要がある。
+  const canSeeFullAddress = session ? true : isApproved(reservation.status);
+
   const safeProperty = reservation.property
     ? {
         ...reservation.property,
         // 担当営業メールは社内情報のため公開側には返さない
         salesRepEmail: session ? reservation.property.salesRepEmail : undefined,
+        fullAddress: canSeeFullAddress ? reservation.property.fullAddress : null,
         keyBoxNumber: canSeeKey ? reservation.property.keyBoxNumber : null,
         unlockCode: canSeeKey ? reservation.property.unlockCode : null,
         setupLocation: canSeeKey ? reservation.property.setupLocation : null,
@@ -106,6 +122,9 @@ const PROPERTY_SELECT = {
   unlockCode: true,
   setupLocation: true,
   salesRepEmail: true,
+  // 承認メールに載せる所在地（枝番込み。未入力なら address で代替する）
+  address: true,
+  fullAddress: true,
 } as const;
 
 export async function PATCH(

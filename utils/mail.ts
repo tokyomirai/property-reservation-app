@@ -118,12 +118,16 @@ export async function sendReservationEmail(
   }
 }
 
-// 承認時に付与される物件の鍵情報
-type KeyInfo = {
+// 承認時に付与される物件情報（鍵情報＋所在地）
+type ApprovalProperty = {
   hasKeyBox: string;
   keyBoxNumber: string;
   unlockCode: string;
   setupLocation: string;
+  // 公開用の住所（枝番を伏せている場合がある）
+  address?: string;
+  // 枝番込みの正確な住所。未入力なら address を案内する。
+  fullAddress?: string;
 } | null | undefined;
 
 /**
@@ -134,7 +138,7 @@ type KeyInfo = {
  */
 export function buildApprovalEmail(
   reservation: Reservation,
-  property: KeyInfo
+  property: ApprovalProperty
 ): { subject: string; text: string; html: string } {
   const appUrl =
     process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || '';
@@ -148,6 +152,11 @@ export function buildApprovalEmail(
   // セキュリティ保護のため、鍵情報（解除番号等）はメール本文には記載しない。
   // メールは永久に受信箱へ残り、転送も容易なため、鍵情報は期間限定のWeb画面でのみ開示する。
   const hasKeyBox = property?.hasKeyBox === 'あり';
+
+  // 所在地は枝番込みの住所を案内する。公開一覧では売主への配慮で枝番を伏せているため、
+  // 内見が確定したこのメールが、仲介会社が正確な所在地を知る最初の機会になる。
+  // 未入力なら公開用の住所をそのまま載せる（従来どおり）。
+  const viewingAddress = (property?.fullAddress || property?.address || '').trim();
 
   const keyBlockText = hasKeyBox
     ? [
@@ -186,6 +195,7 @@ export function buildApprovalEmail(
     '',
     '■ 内見概要',
     `【物件名】 ${reservation.propertyName}`,
+    ...(viewingAddress ? [`【所在地】 ${viewingAddress}`] : []),
     `【日時】 ${when}`,
     `【予約詳細照会URL】 ${detailUrl}`,
     '',
@@ -255,6 +265,12 @@ export function buildApprovalEmail(
   <table style="border-collapse:collapse;font-size:14px;">
     <tr><td style="padding:4px 12px 4px 0;color:#64748b;white-space:nowrap;">物件名</td>
         <td style="padding:4px 0;font-weight:bold;color:#0f172a;">${esc(reservation.propertyName)}</td></tr>
+    ${
+      viewingAddress
+        ? `<tr><td style="padding:4px 12px 4px 0;color:#64748b;white-space:nowrap;">所在地</td>
+        <td style="padding:4px 0;font-weight:bold;color:#0f172a;">${esc(viewingAddress)}</td></tr>`
+        : ''
+    }
     <tr><td style="padding:4px 12px 4px 0;color:#64748b;white-space:nowrap;">日時</td>
         <td style="padding:4px 0;font-weight:bold;color:#0f172a;">${esc(when)}</td></tr>
     <tr><td style="padding:4px 12px 4px 0;color:#64748b;white-space:nowrap;">予約詳細</td>
@@ -293,7 +309,7 @@ export function buildApprovalEmail(
  * @param reservation 承認された予約
  * @param property 物件の鍵情報（キーボックス番号・解除番号・設置場所）
  */
-export async function sendApprovalEmail(reservation: Reservation, property: KeyInfo) {
+export async function sendApprovalEmail(reservation: Reservation, property: ApprovalProperty) {
   const apiKey = process.env.RESEND_API_KEY;
 
   const to = (reservation.email ?? '').trim();

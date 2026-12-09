@@ -8,6 +8,8 @@ interface Property {
   id: string;
   name: string;
   address: string;
+  /** 枝番込みの正確な住所。内見が承認されるまでは null で届く。 */
+  fullAddress: string | null;
   hasKeyBox: string;
   keyBoxNumber: string | null;
   unlockCode: string | null;
@@ -102,9 +104,17 @@ export default function ReservationStatusPage({ params }: PageProps) {
     );
   }
 
-  const isApproved = reservation.status === '承認済';
+  // 「承認済」と「日時変更」はどちらも内見が確定した状態。
+  // サーバー側の開示判定（鍵情報・所在地）も両方を確定扱いにしているため、画面側もそろえる。
+  // 以前は「承認済」だけを見ていたため、日時変更された予約では鍵情報が表示されなかった。
+  const isApproved =
+    reservation.status === '承認済' || reservation.status === '日時変更';
   const isRejected = reservation.status === '却下';
   const isPending = reservation.status === '未承認';
+
+  // 所在地は枝番込みの住所を優先。未承認のうちは fullAddress が null で届くため、
+  // 公開用の住所（枝番を伏せたもの）にフォールバックする。
+  const viewingAddress = (property?.fullAddress || property?.address || '').trim();
 
   // 開始・終了時間が入っていればそちらを優先（旧データは preferredTime を表示）
   const timeLabel =
@@ -177,6 +187,27 @@ export default function ReservationStatusPage({ params }: PageProps) {
               className="inline-flex items-center gap-2 mt-1 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition-colors"
             >
               <span>TEL：{COMPANY_PHONE}</span>
+            </a>
+          </div>
+        )}
+
+        {/* ② 所在地（枝番込み）。公開一覧では枝番を伏せているため、承認後にここで開示する。
+            鍵情報と違い内見日を待たずに出す（お客様への案内・道順の準備に必要なため）。 */}
+        {isApproved && viewingAddress && (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-md space-y-3">
+            <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2.5 flex items-center gap-1.5">
+              <span>📍</span> 物件所在地
+            </h2>
+            <p className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed break-words">
+              {viewingAddress}
+            </p>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(viewingAddress)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
+            >
+              <span>🗺️</span> Googleマップで開く
             </a>
           </div>
         )}

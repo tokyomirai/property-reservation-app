@@ -9,11 +9,14 @@ import StickyHScroll from './StickyHScroll';
 import { COMPANY_NAME, COMPANY_PHONE, CANCEL_NOTICE_TITLE } from '../../utils/company';
 import { cardKindLabel } from '../../utils/businessCard';
 import { formatViewingSlash } from '../../utils/viewingWindow';
+import { lacksBranchNumber } from '../../utils/address';
 
 interface Property {
   id: string;
   name: string;
   address: string;
+  /** 枝番込みの正確な住所。公開側には出さず、内見承認後に仲介会社へ開示する。 */
+  fullAddress: string;
   salesStatus: string;
   // 仕入決済前（販売状況から分離した専用フラグ）
   isAcquisitionPending: boolean;
@@ -157,6 +160,7 @@ export default function AdminPage() {
   const [newProp, setNewProp] = useState<Omit<Property, 'id' | 'lastUpdatedBy' | 'updatedAt'>>({
     name: '',
     address: '',
+    fullAddress: '',
     salesStatus: '販売中',
     isAcquisitionPending: false,
     viewingStatus: '内見可能',
@@ -241,6 +245,7 @@ export default function AdminPage() {
       setNewProp({
         name: '',
         address: '',
+        fullAddress: '',
         salesStatus: '販売中',
         isAcquisitionPending: false,
         viewingStatus: '内見可能',
@@ -662,7 +667,15 @@ export default function AdminPage() {
                               🔒 社内メモ: {prop.internalMemo}
                             </div>
                           )}
-                          {/* 注意：物件名下の未入力アラートラベルは一覧では非表示。
+                          {/* 枝番の入力漏れ警告。これだけは他の列に表示が無く、
+                              気付かないと内見承認後に仲介会社から電話で枝番を聞かれるため例外的に出す。
+                              公開用住所が丁目止まりで、かつ枝番込み住所も未入力の場合のみ。 */}
+                          {prop.isPublished && !prop.soldAt && !prop.fullAddress && lacksBranchNumber(prop.address) && (
+                            <div className="text-[11px] text-rose-700 font-bold mt-1 bg-rose-50 px-2 py-1 rounded border border-rose-200 inline-block">
+                              ⚠ 枝番が未入力（内見承認時に案内できません）
+                            </div>
+                          )}
+                          {/* 注意：物件名下のその他の未入力アラートラベルは一覧では非表示。
                               各列（鍵管理・スリッパ・売り看板）の状態表示で確認できるため重複を排除。 */}
                         </td>
 
@@ -1035,15 +1048,35 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">住所 <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">住所（公開用） <span className="text-rose-500">*</span></label>
                   <input
                     type="text"
                     required
-                    placeholder="例：東京都渋谷区宇田川町1-1"
+                    placeholder="例：東京都渋谷区宇田川町1丁目"
                     className="w-full bg-slate-50 border border-slate-250 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors"
                     value={newProp.address}
                     onChange={e => setNewProp({...newProp, address: e.target.value})}
                   />
+                  <p className="text-xs text-slate-500 mt-1">物件一覧など、誰でも見える場所に表示されます。枝番を伏せる場合はここを丁目までにします。</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="col-span-3">
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                    枝番込みの住所（住居表示）
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="例：東京都渋谷区宇田川町1丁目1-1"
+                    className="w-full bg-slate-50 border border-slate-250 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+                    value={newProp.fullAddress}
+                    onChange={e => setNewProp({...newProp, fullAddress: e.target.value})}
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    内見を<strong>承認した仲介会社にだけ</strong>開示されます（承認メールと予約照会ページ）。
+                    公開側には出ません。空欄なら上の公開用住所をそのまま案内します。
+                  </p>
                 </div>
               </div>
 
@@ -1324,7 +1357,7 @@ export default function AdminPage() {
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">住所 <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">住所（公開用） <span className="text-rose-500">*</span></label>
                   <input
                     type="text"
                     required
@@ -1332,6 +1365,26 @@ export default function AdminPage() {
                     value={editingProperty.address}
                     onChange={e => setEditingProperty({...editingProperty, address: e.target.value})}
                   />
+                  <p className="text-xs text-slate-500 mt-1">物件一覧など、誰でも見える場所に表示されます。枝番を伏せる場合はここを丁目までにします。</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="col-span-3">
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">
+                    枝番込みの住所（住居表示）
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="例：東京都渋谷区宇田川町1丁目1-1"
+                    className="w-full bg-slate-50 border border-slate-250 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+                    value={editingProperty.fullAddress ?? ''}
+                    onChange={e => setEditingProperty({...editingProperty, fullAddress: e.target.value})}
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    内見を<strong>承認した仲介会社にだけ</strong>開示されます（承認メールと予約照会ページ）。
+                    公開側には出ません。空欄なら上の公開用住所をそのまま案内します。
+                  </p>
                 </div>
               </div>
 

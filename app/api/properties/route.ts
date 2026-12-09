@@ -23,6 +23,7 @@ const PUBLIC_SELECT = {
   createdAt: true,
   updatedAt: true,
   // 除外: unlockCode, keyBoxNumber, setupLocation, hasKeyBox, hasSlippers, hasSignboard, internalMemo, salesRepEmail, lastUpdatedBy
+  // 除外: fullAddress（枝番込み住所。内見承認後に予約照会ページでのみ開示する）
 };
 
 // GET: 物件一覧取得
@@ -81,6 +82,7 @@ export async function POST(request: NextRequest) {
     data: {
       name: body.name,
       address: body.address ?? '',
+      fullAddress: body.fullAddress ?? '',
       salesStatus: body.salesStatus ?? '販売中',
       isAcquisitionPending: Boolean(body.isAcquisitionPending),
       viewingStatus: body.viewingStatus ?? '内見可能',
